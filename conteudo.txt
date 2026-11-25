@@ -1,0 +1,356 @@
+Reconhecimento de Endereços IP e Detecção de Anomalias em
+Registros de Autenticação por Gramáticas Regulares e
+Autômatos Finitos
+Jonathan Bufon
+1
+
+Curso de Ciência da Computação
+Universidade Comunitária da Região de Chapecó (Unochapecó)
+Chapecó – SC – Brasil
+jonathan.bufon@unochapeco.edu.br
+
+Abstract. Password reuse after credential leaks lets third parties log into legitimate accounts with valid credentials. This paper proposes an approach for
+anomaly detection in login records, combining formal recognition of IPv4 and
+IPv6 addresses with account-specific historical signals (IP, browser, time and
+region). A right-linear grammar yields a minimal three-state DFA that recognizes events with at least two anomaly signals. C prototypes run on synthetic data
+matched the test oracle in 28 IP cases and, on 14 login records, produced three
+low-, two medium- and two high-risk outcomes, six insufficient-history events
+and one rejected input. These tests verify the prototype, not its effectiveness
+against real attacks.
+Resumo. A reutilização de senhas expostas permite que terceiros se autentiquem com credenciais válidas em contas legítimas. Este artigo propõe uma
+abordagem de apoio à detecção de anomalias em registros de login, combinando o reconhecimento formal de endereços IPv4 e IPv6 com sinais históricos
+da conta (IP, navegador, horário e região). Uma gramática regular à direita
+origina um AFD mínimo de três estados que reconhece eventos com pelo menos
+dois indícios de anomalia. Protótipos em C, com dados sintéticos, classificaram
+28 casos de IP sem divergência do oráculo e, em 14 logins, produziram três
+eventos de baixo risco, dois de médio, dois de alto, seis com histórico insuficiente e uma entrada rejeitada. Os testes verificam o protótipo, não sua eficácia
+em incidentes reais.
+
+Declaração de Uso de Inteligência Artificial
+Em atendimento ao art. 8º, inciso IV, e ao art. 11, incisos II, III e IV, da Política de Uso
+de Inteligência Artificial da Unochapecó, indicada na Resolução nº 02/CONSUN/2026, o
+autor declara o uso de inteligência artificial generativa na elaboração deste trabalho.
+Ferramenta utilizada. ChatGPT, desenvolvido pela OpenAI, utilizado em novembro de 2026.
+Finalidades do uso. A ferramenta auxiliou na reformulação e delimitação do problema, organização e redação do artigo, especificação formal de gramáticas e autômatos,
+elaboração de exemplos e diagramas, geração e revisão de código C, preparação de testes
+sintéticos e formatação do documento.
+
+Distinção do conteúdo gerado. O problema e a experiência profissional que
+motivaram o estudo foram fornecidos pelo autor. O auxílio de IA abrangeu a elaboração
+de rascunhos do artigo e dos elementos técnicos, não se limitando a passagens isoladas.
+Não foram utilizados logs, credenciais ou endereços de usuários reais.
+Revisão humana. Nos termos do art. 20, inciso I, da Política, cabe ao autor
+revisar, validar e complementar a versão final, conferindo a especificação formal, os resultados, as fontes e os diagramas antes da entrega.
+Autoria e responsabilidade. Conforme o art. 11, inciso IV, e o art. 23, parágrafo
+único, da Política, a IA foi utilizada como instrumento de auxílio, permanecendo a autoria
+e a responsabilidade intelectual e acadêmica com o autor.
+
+1. Introdução
+Sistemas web registram eventos de autenticação para apoiar operação, auditoria e segurança. Em geral, um registro inclui identificador da conta, endereço IP, data e horário
+e informações declaradas pelo navegador. Quando credenciais são reutilizadas após exposição em outros serviços, um terceiro pode acessar uma conta utilizando uma senha
+correta, sem necessariamente explorar uma vulnerabilidade no sistema analisado. Esse
+cenário é compatível com ataques baseados em reutilização de credenciais e pode resultar
+em comprometimento de contas [OWASP 2026b].
+A motivação deste estudo é uma situação profissional na qual registros de login de
+contas com indícios de acessos não autorizados precisaram ser organizados para análise.
+A atividade inicial consistia em separar endereços IPv4 e IPv6, ordená-los e consultar,
+quando justificável, informações aproximadas de geolocalização. A especificação foi ampliada para responder a uma questão operacional: como reconhecer se um login se desvia
+do histórico da conta, de modo a apoiar alertas de acesso suspeito? O caso é descrito de
+forma abstrata e não são divulgados logs, usuários, endereços reais ou dados da organização.
+O objetivo geral é especificar e exercitar uma abordagem determinística de análise
+de autenticações fundamentada em gramáticas regulares e autômatos finitos. Os objetivos específicos são: (i) classificar cadeias IPv4/IPv6; (ii) apurar a primeira ocorrência
+e a frequência de um endereço por conta e no sistema; (iii) transformar diferenças contextuais em símbolos de um alfabeto finito; (iv) derivar e minimizar um autômato finito
+determinístico (AFD) de risco; e (v) discutir a aplicação em alertas aos usuários e suas
+limitações. O recorte prioriza um protótipo didático, não um sistema antifraude pronto
+para produção.
+
+2. Fundamentação teórica
+2.1. Linguagens regulares e autômatos
+Uma linguagem é regular se pode ser reconhecida por um autômato finito. Formalmente,
+um AFD é uma quíntupla M = (Q, Σ, δ, q0 , F ), onde Q é um conjunto finito de estados,
+Σ é um alfabeto finito, δ : Q × Σ → Q é uma função total, q0 é o estado inicial e F ⊆ Q
+é o conjunto de estados de aceitação. Uma gramática regular à direita G = (V, Σ, P, S)
+utiliza produções como A → aB, A → a ou A → ε. Há equivalência expressiva entre
+gramáticas regulares e autômatos finitos [Hopcroft et al. 2006].
+
+2.2. Endereços IP e sua interpretação
+Endereços IPv4 têm 32 bits e são frequentemente representados por quatro octetos decimais [Postel 1981]; IPv6 tem 128 bits e permite grupos hexadecimais com compressão
+de zeros por :: [Hinden and Deering 2006]. A RFC 5952 recomenda uma forma textual
+canônica para IPv6 [Kawamura and Kawashima 2010]. Uma cadeia IP sintaticamente válida identifica um endereço de rede, não a pessoa que utilizou a conexão. Proxies, redes
+privadas virtuais (VPNs), tradução de endereços (NAT e CGNAT), redes móveis e compartilhamento de redes tornam inadequado atribuir autoria somente a partir desse dado.
+2.3. Autenticação adaptativa
+A OWASP recomenda usar fatores como IP, dispositivo e padrões de acesso como sinais
+de risco, não como substitutos da autenticação; verificações adicionais e alertas podem
+ser acionados em eventos incomuns [OWASP 2026a]. As diretrizes NIST SP 800-63B-4
+também discutem monitoramento de sessão considerando características de endereço IP,
+dispositivo e geolocalização [National Institute of Standards and Technology 2025]. Assim, a classificação de risco proposta neste trabalho é indicativa: “suspeito” não equivale
+a “acesso comprovadamente não autorizado”.
+
+3. Caracterização do problema
+3.1. Cenário e registros
+Considere uma plataforma com autenticação de usuários e uma tabela de histórico. A aplicação conhece a conta autenticada, mas não possui certeza automática sobre a identidade
+física de quem operou aquela sessão. O problema ocorre quando alguém usa credenciais
+legítimas obtidas externamente, produzindo registros aparentemente normais, embora o
+padrão de uso possa diferir do histórico anterior. A Tabela 1 lista os campos considerados.
+Tabela 1. Campos relevantes para o modelo de autenticação.
+
+Campo
+
+Função na análise
+
+user_id
+ip_address
+login_at
+user_agent
+status
+region (opcional)
+
+Define o perfil histórico da conta.
+Reconhece IPv4/IPv6 e consulta ocorrências anteriores.
+Data e hora do evento; janelas e recorrência temporal.
+Características declaradas do cliente (navegador).
+Distingue autenticação bem-sucedida de malsucedida.
+Região aproximada de base geográfica autorizada.
+
+A análise contempla duas perguntas distintas: quando esse IP apareceu pela primeira vez no sistema? e quando apareceu pela primeira vez para esta conta? Ambas
+exigem histórico persistido. O número de ocorrências por conta ajuda a diferenciar endereços frequentes de novos; o número global de ocorrências não confirma legitimidade,
+pois um IP pode ser compartilhado por várias pessoas.
+3.2. Fluxo operacional proposto
+A Figura 1 resume a solução. A autenticação produz um registro; em seguida o IP é
+reconhecido e as informações contextuais são comparadas ao histórico anterior ao evento.
+
+A análise emite um estado de risco e pode alimentar uma notificação ao titular da conta.
+Um alerta de alto risco pode justificar autenticação adicional, sem pressupor bloqueio
+definitivo ou culpa de uma pessoa.
+Sistema web
+login e registro
+
+Reconhecedor
+IPv4 / IPv6 / nenhum
+
+Histórico por conta
+primeiro uso / frequência
+
+Decisão operacional
+registrar / alertar / verificar
+
+AFD mínimo de risco
+q0 , q1 , q2
+
+Extração de sinais
+N, B, T, G
+
+Figura 1. Processamento proposto. A classificação sintática e a avaliação histórica desempenham funções distintas.
+
+4. Especificação formal
+4.1. Linguagens de endereços IP
+Seja D = {0, . . . , 9} e H = D ∪ {a, . . . , f, A, . . . , F }. Definem-se Σ4 = D ∪ {.} e
+Σ6 = H ∪ {:}. Para IPv4, seja O a linguagem dos inteiros decimais de 0 a 255, sem zeros
+à esquerda, salvo o próprio zero. Uma expressão regular para o octeto é
+O = (25[0−5]) | (2[0−4]D) | (1DD) | ([1−9]D?) | 0.
+
+(1)
+
+Então, a linguagem IPv4 do recorte é L4 = O · {.} · O · {.} · O · {.} · O.
+Para IPv6, seja B = H 1 ∪ H 2 ∪ H 3 ∪ H 4 o conjunto dos grupos hexadecimais.
+A linguagem L6f representa oito grupos separados por dois-pontos, sem compressão.
+A linguagem L6c representa cadeias com uma única ocorrência de ::, com m grupos
+antes e n depois, 0 ≤ m + n ≤ 7, respeitando os separadores. Assim L6 = L6f ∪
+L6c . O recorte não inclui a notação mista IPv4/IPv6, CIDR nem identificadores de zona.
+Como há limites finitos de grupos e caracteres, ambas as linguagens são regulares. A
+construção sintática original tem estados finitos q4 (i, d, v) para contagem e valor parcial
+IPv4 e q6 (g, d, c, t) para grupos, dígitos, compressão e contexto IPv6. Entradas inválidas
+alcançam um sumidouro q⊥ .
+A gramática regular desses reconhecedores pode ser construída a partir das transições determinísticas: para cada q cria-se a variável Aq ; cada δ(q, a) = r produz
+Aq → aAr ; cada estado final também recebe Aq → ε. Isso descreve formalmente
+um conjunto finito de produções, sem materializar todas elas no artigo. O programa
+classifica_ips.c, originado do protótipo anterior, implementa o reconhecimento
+textual e a ordenação numérica de endereços aceitos por versão.
+4.2. Extração de símbolos de risco
+Para cada login bem-sucedido, definem-se quatro predicados booleanos, avaliados apenas
+contra eventos anteriores da mesma conta: N (IP ainda não observado), B (navegador
+ainda não observado), T (faixa horária ainda não observada) e G (região aproximada ainda
+não observada, quando disponível). Os símbolos são emitidos, no máximo uma vez cada,
+na ordem N, B, T, G. Essa convenção evita contar duas vezes a mesma propriedade. Um
+
+novo IP com navegador habitual é representado por N; se também surgir um navegador
+novo, por NB.
+É importante não confundir endereço recém-observado com autor desconhecido.
+O sistema mantém ainda a primeira ocorrência e as frequências do IP na conta e globalmente, sem atribuir esses dados à memória do autômato. O protótipo usa quatro faixas
+de seis horas e exige pelo menos três logins válidos anteriores na conta antes de produzir
+o estado de risco; esses parâmetros são escolhas didáticas, não limiares cientificamente
+validados.
+4.3. Gramática regular de risco
+Seja ΣR = {N, B, T, G} e LR = {w ∈ Σ∗R : |w| ≥ 2}. Essa linguagem representa eventos com pelo menos dois indícios distintos sob a pré-condição de extração sem repetição.
+Para reconhecer LR , propõe-se a gramática à direita GR = (V, ΣR , P, S), V = {S, A, F }
+e produções
+S → N A | BA | T A | GA,
+A → N F | BF | T F | GF,
+(2)
+F → N F | BF | T F | GF | ε.
+A gramática produz uma cadeia de dois ou mais sinais e nunca produz ε ou cadeias unitárias. A restrição de sinais distintos pertence à fase de extração; a linguagem LR é definida
+sobre o alfabeto abstrato completo, de forma a manter o autômato de três estados mínimo.
+4.4. AFD mínimo e transições
+Da gramática deriva-se MR = (Q, ΣR , δ, q0 , FR ), com Q = {q0 , q1 , q2 } e FR = {q2 }. Os
+estados representam zero, exatamente um e pelo menos dois sinais, respectivamente. Para
+todo x ∈ ΣR , a função é
+δ(q0 , x) = q1 ,
+
+δ(q1 , x) = q2 ,
+
+δ(q2 , x) = q2 .
+
+(3)
+
+N, B, T, G
+q0
+baixo
+
+N, B, T, G
+
+q1
+médio
+
+N, B, T, G
+
+q2
+alto
+
+Figura 2. AFD de risco derivado da gramática regular; q2 é o estado de aceitação.
+
+Os três estados são distinguíveis: q2 aceita a cadeia vazia, ao contrário de q0 e
+q1 ; uma cadeia unitária conduz q1 à aceitação, mas não q0 . Portanto, nenhuma dupla de
+estados é equivalente e o AFD é mínimo. O estado final q2 indica risco alto pela regra
+escolhida, não um ataque comprovado. Para a interface operacional, q0 , q1 e q2 correspondem a risco baixo, médio e alto. A classificação “histórico insuficiente” é decidida
+antes da execução do AFD.
+
+5. Método de implementação e avaliação
+5.1. Arquitetura do protótipo
+O estudo utiliza dois programas em C11. O primeiro, classifica_ips.c, é o protótipo de reconhecimento e ordenação IPv4/IPv6 do trabalho inicial; inclui uma opção de
+geolocalização externa desativada por padrão. O segundo, analise_logins.c, recebe um arquivo delimitado por ponto e vírgula com conta, instante, IP, navegador, região
+e estado de autenticação. Para cada linha em ordem cronológica, consulta os registros
+anteriores, calcula a primeira aparição do IP na conta e globalmente, determina os sinais
+e percorre o AFD da Figura 2. O segundo programa verifica a sintaxe dos endereços
+com inet_pton e os normaliza com inet_ntop antes das comparações históricas,
+evitando tratar duas grafias equivalentes de IPv6 como endereços diferentes. Essa verificação de biblioteca não substitui o reconhecedor formal estudado no primeiro programa.
+A Listagem 1 mostra o núcleo do AFD.
+Listagem 1. Núcleo do AFD mínimo implementado em C11.
+static int afd_step(int state, char signal) {
+if (signal != ’N’ && signal != ’B’ &&
+signal != ’T’ && signal != ’G’) return -1;
+if (state == 0) return 1;
+if (state == 1) return 2;
+return 2;
+}
+/* A pre-etapa emite cada sinal no maximo uma vez. */
+
+A interpretação dos estados depende do histórico disponível e não da memória do
+AFD. Esse desenho separa operações que requerem armazenamento arbitrário (consultas
+de frequência, primeiras ocorrências e agregações) de operações regulares sobre um conjunto finito de sinais. Na aplicação real, o histórico deve ser mantido em banco de dados,
+a avaliação precisa ocorrer após validação das credenciais e deve haver controle de acesso
+aos próprios registros.
+5.2. Plano de testes e critérios
+O teste do reconhecedor de IP reaproveitou 28 casos sintéticos do protótipo inicial, com
+entradas válidas, inválidas, IPv4, IPv6 expandido e IPv6 comprimido, comparando cada
+saída a um oráculo gerado por biblioteca de endereço IP. Para a análise de risco, foi criada
+uma tabela inteiramente sintética com 14 registros cronológicos de duas contas fictícias.
+O conjunto exercita histórico inicial insuficiente, endereço recorrente, IP novo, navegador
+novo, mudança de faixa horária, região nova e IP inválido. As regiões são rótulos fictícios
+fornecidos na entrada; não houve geolocalização de IP nem acesso a sistemas reais.
+Os valores de referência são intencionalmente simples. Um resultado de alto risco
+requer dois sinais distintos; um sinal gera risco médio; nenhum, risco baixo. A amostra foi
+construída para verificar as transições e o encadeamento das consultas, não para estimar
+taxa de acerto em ataques. Para uma avaliação futura com dados autorizados e rotulados,
+seriam necessárias precisão, revocação, taxa de falsos positivos, tempo de detecção e
+testes cronológicos com separação entre treinamento e avaliação.
+
+6. Resultados dos testes sintéticos
+A execução local do primeiro protótipo concluiu 28 casos de classificação de endereços
+sem divergência em relação às saídas esperadas do oráculo de teste. Isso fornece verificação funcional limitada à amostra e ao escopo sintático declarado, não prova geral de
+correção para todo IPv6.
+No segundo protótipo, os 14 registros produziram a distribuição da Tabela 2. A
+“base insuficiente” corresponde aos três primeiros registros válidos de cada conta. Um
+endereço não reconhecido foi ignorado pela análise histórica.
+Tabela 2. Saídas observadas na amostra de 14 registros sintéticos.
+
+Estado operacional
+Histórico insuficiente
+Baixo risco (q0 )
+Médio risco (q1 )
+Alto risco (q2 )
+Entrada ignorada (IP inválido)
+
+Quantidade
+6
+3
+2
+2
+1
+
+Um evento da conta fictícia alice com endereço 203.0.113.44 em horário
+diferente de seu padrão recebeu a cadeia NBTG, alcançando q2 : o IP, o navegador, a faixa
+horária e a região eram inéditos naquele histórico. Um evento da conta bob, no qual
+somente o navegador mudou, recebeu B e alcançou q1 . Outro evento de bob recebeu TG
+e alcançou q2 sem mudança de endereço IP. Esses exemplos mostram que o mecanismo
+não depende exclusivamente da novidade do IP.
+Não houve rótulos independentes de fraude/autorização, grupo de controle nem
+base real. Portanto, não se calcularam precisão, revocação ou taxa de falsos positivos:
+esses indicadores não poderiam ser inferidos com validade científica a partir desta amostra
+projetada manualmente.
+
+7. Discussão e aplicação no sistema
+Em produção, o mecanismo pode ser executado após cada login bem-sucedido, com atualização atômica do histórico apenas depois de computado o risco do evento. Datas devem ser persistidas com referência temporal consistente, preferencialmente em UTC, e
+convertidas ao fuso do usuário para análise de hábitos. Para risco baixo, registra-se
+a autenticação; para risco médio, pode-se notificar discretamente ou reforçar o monitoramento; para risco alto, pode-se notificar o titular e requerer uma etapa adicional
+de autenticação. Essas decisões são políticas operacionais ilustrativas, que dependem
+de análise de impacto e calibração dos limiares, em linha com autenticação adaptativa
+[OWASP 2026a, National Institute of Standards and Technology 2025].
+As limitações são relevantes: (i) o user-agent pode ser alterado pelo cliente;
+(ii) geolocalização de IP é aproximada e pode divergir da localização física; (iii) mobilidade e VPNs produzem novidades legítimas; (iv) IP compartilhado não identifica autoria;
+(v) o histórico pode conter acessos já comprometidos, contaminando o perfil; (vi) sinais como IP novo e região nova podem ser correlacionados; e (vii) contas com poucas
+
+observações precisam de tratamento específico. O classificador simples conta indícios
+igualmente, não estima uma probabilidade calibrada de invasão.
+O uso dos registros deve observar finalidade, minimização, medidas técnicas e
+segurança previstas na Lei Geral de Proteção de Dados Pessoais [Brasil 2018], além das
+regras aplicáveis de sigilo e guarda de registros do Marco Civil da Internet [Brasil 2014].
+A transmissão de IP para serviços terceiros requer base e avaliação adequadas; por isso o
+teste de análise de logins opera localmente e utiliza exclusivamente dados sintéticos.
+
+8. Conclusão
+O trabalho reformulou um problema de classificação de endereços IP em uma proposta de
+detecção de anomalias de autenticação. O reconhecimento de IPv4/IPv6 continua sendo
+a etapa formal de preparação das entradas; a consulta ao histórico fornece primeira ocorrência e frequência; e um alfabeto de sinais permite derivar, por gramática regular, um
+AFD mínimo de três estados para classificar graus simples de risco. A execução sintética
+confirma o funcionamento do caminho de processamento especificado, mas não comprova que a solução detecte acessos indevidos com confiabilidade em ambiente real. A
+etapa seguinte deve utilizar dados autorizados e rótulos independentes, investigar falsos
+positivos, calibrar limiares e avaliar a efetividade dos alertas.
+
+Referências
+Brasil (2014).
+Lei n. 12.965, de 23 de abril de 2014. Marco Civil da Internet. https://www.planalto.gov.br/ccivil_03/_ato2011-2014/
+2014/lei/l12965.htm.
+Brasil (2018).
+Lei n. 13.709, de 14 de agosto de 2018. Lei Geral de Proteção de Dados Pessoais. https://www.planalto.gov.br/ccivil_03/
+_ato2015-2018/2018/lei/l13709.htm.
+Hinden, R. and Deering, S. (2006). IP Version 6 Addressing Architecture. RFC 4291.
+https://www.rfc-editor.org/rfc/rfc4291.
+Hopcroft, J. E., Motwani, R., and Ullman, J. D. (2006). Introduction to Automata Theory,
+Languages, and Computation. Addison-Wesley, 3rd edition.
+Kawamura, S. and Kawashima, M. (2010). A Recommendation for IPv6 Address Text
+Representation. RFC 5952. https://www.rfc-editor.org/rfc/rfc5952.
+National Institute of Standards and Technology (2025). Digital Identity Guidelines:
+Authentication and Authenticator Management. Special Publication SP 800-63B-4,
+NIST. https://doi.org/10.6028/NIST.SP.800-63B-4.
+OWASP (2026a). Authentication Cheat Sheet. https://cheatsheetseries.
+owasp.org/cheatsheets/Authentication_Cheat_Sheet.html.
+Acesso em: 18 nov. 2026.
+OWASP (2026b).
+Credential Stuffing Prevention Cheat Sheet.
+https:
+//cheatsheetseries.owasp.org/cheatsheets/Credential_
+Stuffing_Prevention_Cheat_Sheet.html. Acesso em: 18 nov. 2026.
+Postel, J. (1981). Internet Protocol. RFC 791. https://www.rfc-editor.org/
+rfc/rfc791.
+
+
