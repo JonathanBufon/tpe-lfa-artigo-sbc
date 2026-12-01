@@ -1,0 +1,63 @@
+Analise de logins - AFD minimo de risco (q0 baixo, q1 medio, q2 alto)
+Historico minimo: 3 logins validos anteriores por conta
+
+[linha 02] alice  2026-11-02T08:10:00  ip=198.51.100.10
+            IP na conta:   primeira vez agora (ocorrencias anteriores: 0)
+            IP no sistema: primeira vez agora (ocorrencias anteriores: 0)
+            HISTORICO INSUFICIENTE (0 login(s) anterior(es))
+[linha 03] bob    2026-11-02T14:00:00  ip=2001:db8::25
+            IP na conta:   primeira vez agora (ocorrencias anteriores: 0)
+            IP no sistema: primeira vez agora (ocorrencias anteriores: 0)
+            HISTORICO INSUFICIENTE (0 login(s) anterior(es))
+[linha 04] alice  2026-11-03T09:05:00  ip=198.51.100.10
+            IP na conta:   2026-11-02T08:10:00 (ocorrencias anteriores: 1)
+            IP no sistema: 2026-11-02T08:10:00 (ocorrencias anteriores: 1)
+            HISTORICO INSUFICIENTE (1 login(s) anterior(es))
+[linha 05] bob    2026-11-03T15:30:00  ip=2001:db8::25
+            IP na conta:   2026-11-02T14:00:00 (ocorrencias anteriores: 1)
+            IP no sistema: 2026-11-02T14:00:00 (ocorrencias anteriores: 1)
+            HISTORICO INSUFICIENTE (1 login(s) anterior(es))
+[linha 06] alice  2026-11-04T08:40:00  ip=198.51.100.10
+            IP na conta:   2026-11-02T08:10:00 (ocorrencias anteriores: 2)
+            IP no sistema: 2026-11-02T08:10:00 (ocorrencias anteriores: 2)
+            HISTORICO INSUFICIENTE (2 login(s) anterior(es))
+[linha 07] bob    2026-11-04T13:10:00  ip=2001:db8::25
+            IP na conta:   2026-11-02T14:00:00 (ocorrencias anteriores: 2)
+            IP no sistema: 2026-11-02T14:00:00 (ocorrencias anteriores: 2)
+            HISTORICO INSUFICIENTE (2 login(s) anterior(es))
+[linha 08] alice  2026-11-05T09:20:00  ip=198.51.100.10
+            IP na conta:   2026-11-02T08:10:00 (ocorrencias anteriores: 3)
+            IP no sistema: 2026-11-02T08:10:00 (ocorrencias anteriores: 3)
+            sinais=(vazia) -> q0  risco BAIXO
+[linha 09] bob    2026-11-05T14:45:00  ip=2001:db8::25
+            IP na conta:   2026-11-02T14:00:00 (ocorrencias anteriores: 3)
+            IP no sistema: 2026-11-02T14:00:00 (ocorrencias anteriores: 3)
+            sinais=(vazia) -> q0  risco BAIXO
+[linha 10] alice  2026-11-06T03:12:00  ip=203.0.113.44
+            IP na conta:   primeira vez agora (ocorrencias anteriores: 0)
+            IP no sistema: primeira vez agora (ocorrencias anteriores: 0)
+            sinais=NBTG -> q2  risco ALTO  [aceita: >= 2 indicios]
+[linha 11] bob    2026-11-06T16:20:00  ip=2001:db8::25
+            IP na conta:   2026-11-02T14:00:00 (ocorrencias anteriores: 4)
+            IP no sistema: 2026-11-02T14:00:00 (ocorrencias anteriores: 4)
+            sinais=B    -> q1  risco MEDIO
+[linha 12] alice  2026-11-07T10:00:00  ip=198.51.100.77
+            IP na conta:   primeira vez agora (ocorrencias anteriores: 0)
+            IP no sistema: primeira vez agora (ocorrencias anteriores: 0)
+            sinais=N    -> q1  risco MEDIO
+[linha 13] bob    2026-11-07T22:30:00  ip=2001:db8::25
+            IP na conta:   2026-11-02T14:00:00 (ocorrencias anteriores: 5)
+            IP no sistema: 2026-11-02T14:00:00 (ocorrencias anteriores: 5)
+            sinais=TG   -> q2  risco ALTO  [aceita: >= 2 indicios]
+[linha 14] alice  2026-11-08T09:00:00  IGNORADA: IP invalido "300.10.0.1"
+[linha 15] bob    2026-11-08T14:10:00  ip=2001:db8::25
+            IP na conta:   2026-11-02T14:00:00 (ocorrencias anteriores: 6)
+            IP no sistema: 2026-11-02T14:00:00 (ocorrencias anteriores: 6)
+            sinais=(vazia) -> q0  risco BAIXO
+
+== Resumo (Tabela 2) ==
+  Historico insuficiente          6
+  Baixo risco (q0)                3
+  Medio risco (q1)                2
+  Alto risco (q2)                 2
+  Entrada ignorada (invalida)     1

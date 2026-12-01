@@ -9,6 +9,7 @@ Jonathan Bufon – Ciência da Computação, Unochapecó (2026)
 | `TPE_LFA_Artigo_SBC_Entrega_Final.pdf` | PDF final entregue (modelo SBC) |
 | `conteudo.txt` | Texto extraído do PDF final |
 | `fonte/` | Fonte LaTeX do artigo (`artigo.tex`, `referencias.bib`) com o estilo SBC |
+| `codigo/` | Programas em C citados no artigo (`classifica_ips.c`, `analise_logins.c`), dados sintéticos e testes (`make test`) |
 | `modelo-sbc/` | Modelo oficial da SBC (LaTeX, Word, ODT e PDF de instruções) |
 
 ## Compilar
